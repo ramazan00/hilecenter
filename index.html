@@ -87,7 +87,7 @@ input::placeholder{color:#aaa}.toggle{border:0;background:none;color:#777;font-s
 </div>
 <div id="dashHome">
 <div class="dash-card"><h3>Hesap Özeti</h3><div class="dash-stats">
-<div class="dash-stat"><small>Hesap bakiyesi</small><b>TRY 0,00</b></div>
+<div class="dash-stat"><small>Hesap bakiyesi</small><b id="walletBalance">TRY 100,00</b></div>
 <div class="dash-stat"><small>Onaylanan komisyon</small><b>TRY 0,00</b></div>
 <div class="dash-stat"><small>Bugünkü kazanç</small><b>TRY 0,00</b></div>
 <div class="dash-stat"><small>Bekleyen görev</small><b>0</b></div>
@@ -110,7 +110,7 @@ input::placeholder{color:#aaa}.toggle{border:0;background:none;color:#777;font-s
 <script>
 const login=document.getElementById('login'),register=document.getElementById('register');
 function show(which){login.hidden=which!=='login';register.hidden=which!=='register';document.getElementById('dashboard').hidden=true;document.title='Çalışmak.com | '+(which==='login'?'Giriş Yap':'Hesap Oluştur');}
-function enterDashboard(name){login.hidden=true;register.hidden=true;document.querySelector('.legal').hidden=true;document.getElementById('dashboard').hidden=false;document.getElementById('profileName').textContent=name||'Demo kullanıcı';document.title='Çalışmak.com | Ön Sayfa';dashTab('home');}
+function enterDashboard(name,balance=100){login.hidden=true;register.hidden=true;document.querySelector('.legal').hidden=true;document.getElementById('dashboard').hidden=false;document.getElementById('profileName').textContent=name||'Kullanıcı';document.getElementById('walletBalance').textContent='TRY '+Number(balance).toFixed(2).replace('.',',');document.title='Çalışmak.com | Ön Sayfa';dashTab('home');}
 function leaveDashboard(){sessionStorage.removeItem('calismak_token');sessionStorage.removeItem('calismak_user');document.getElementById('dashboard').hidden=true;document.querySelector('.legal').hidden=false;show('login');}
 function dashTab(tab){['home','tasks','earnings','profile'].forEach(t=>document.getElementById('dash'+t[0].toUpperCase()+t.slice(1)).hidden=t!==tab);document.querySelectorAll('.dash-nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));}
 document.getElementById('toRegister').onclick=e=>{e.preventDefault();show('register')};
@@ -120,7 +120,7 @@ document.querySelectorAll('[data-toggle]').forEach(b=>b.addEventListener('click'
 const API_BASE='https://calismak-api.onrender.com';
 async function apiRequest(path,body,token){const response=await fetch(API_BASE+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined});const data=await response.json().catch(()=>({error:'Sunucu yanıtı okunamadı.'}));if(!response.ok)throw new Error(data.error||'İşlem tamamlanamadı.');return data;}
 function showNotice(id,message){const n=document.getElementById(id);n.textContent=message;n.style.display='block';}
-document.getElementById('loginForm').addEventListener('submit',async e=>{e.preventDefault();const btn=e.submitter;btn.disabled=true;try{const data=await apiRequest('/api/auth/login',{phone:document.getElementById('loginPhone').value,password:document.getElementById('loginPassword').value});sessionStorage.setItem('calismak_token',data.token);sessionStorage.setItem('calismak_user',JSON.stringify(data.user));enterDashboard(data.user.fullName);}catch(err){showNotice('loginNotice',err.message);}finally{btn.disabled=false;}});
+document.getElementById('loginForm').addEventListener('submit',async e=>{e.preventDefault();const btn=e.submitter;btn.disabled=true;try{const data=await apiRequest('/api/auth/login',{phone:document.getElementById('loginPhone').value,password:document.getElementById('loginPassword').value});sessionStorage.setItem('calismak_token',data.token);sessionStorage.setItem('calismak_user',JSON.stringify(data.user));enterDashboard(data.user.fullName,data.user.balance);}catch(err){showNotice('loginNotice',err.message);}finally{btn.disabled=false;}});
 document.getElementById('registerForm').addEventListener('submit',async e=>{e.preventDefault();const p=document.getElementById('registerPassword').value,confirm=document.getElementById('confirmPassword').value;if(p!==confirm){showNotice('registerNotice','Şifreler eşleşmiyor. Lütfen tekrar kontrol edin.');return;}const btn=e.submitter;btn.disabled=true;try{const data=await apiRequest('/api/auth/register',{fullName:document.getElementById('fullName').value,phone:document.getElementById('registerPhone').value,password:p});sessionStorage.setItem('calismak_token',data.token);sessionStorage.setItem('calismak_user',JSON.stringify(data.user));enterDashboard(data.user.fullName);}catch(err){showNotice('registerNotice',err.message);}finally{btn.disabled=false;}});
 async function restoreSession(){const token=sessionStorage.getItem('calismak_token');if(!token)return;try{const data=await apiRequest('/api/auth/me',null,token);enterDashboard(data.user.fullName);}catch{sessionStorage.removeItem('calismak_token');sessionStorage.removeItem('calismak_user');}}
 restoreSession();
