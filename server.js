@@ -61,9 +61,12 @@ async function init() {
       full_name VARCHAR(100) NOT NULL,
       phone VARCHAR(10) NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
+      wallet_balance NUMERIC(12,2) NOT NULL DEFAULT 0,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
+  await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS wallet_balance NUMERIC(12,2) NOT NULL DEFAULT 0');
+  await pool.query('CREATE TABLE IF NOT EXISTS wallet_transactions (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, amount NUMERIC(12,2) NOT NULL, type VARCHAR(40) NOT NULL, description VARCHAR(200) NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), UNIQUE(user_id, type))');
   app.get('/health', async (_req, res) => {
     try { await pool.query('SELECT 1'); res.json({ status: 'ok' }); }
     catch { res.status(503).json({ status: 'unavailable' }); }
@@ -77,9 +80,16 @@ async function init() {
     if (password.length < 8 || password.length > 72) return res.status(400).json({ error: 'Şifre en az 8 karakter olmalıdır.' });
     try {
       const hash = await bcrypt.hash(password, 12);
-      const result = await pool.query('INSERT INTO users (full_name, phone, password_hash) VALUES ($1,$2,$3) RETURNING id, full_name, phone, created_at', [fullName, phone, hash]);
-      const user = result.rows[0];
-      res.status(201).json({ token: makeToken({ id: user.id, phone: user.phone }), user: { id: user.id, fullName: user.full_name, phone: user.phone } });
+      const client = await pool.connect();
+      let user;
+      try {
+        await client.query('BEGIN');
+        const result = await client.query('INSERT INTO users (full_name, phone, password_hash, wallet_balance) VALUES ($1,$2,$3,100.00) RETURNING id, full_name, phone, wallet_balance', [fullName, phone, hash]);
+        user = result.rows[0];
+        await client.query("INSERT INTO wallet_transactions (user_id, amount, type, description) VALUES ($1, 100.00, 'welcome_bonus', 'Hos geldin bonusu')", [user.id]);
+        await client.query('COMMIT');
+      } catch (err) { await client.query('ROLLBACK'); throw err; } finally { client.release(); }
+      res.status(201).json({ token: makeToken({ id: user.id, phone: user.phone }), user: { id: user.id, fullName: user.full_name, phone: user.phone, balance: Number(user.wallet_balance) } });
     } catch (err) {
       if (err.code === '23505') return res.status(409).json({ error: 'Bu telefon numarasıyla zaten bir hesap var. Giriş yapmayı deneyin.' });
       console.error('register error', err.message);
@@ -91,10 +101,10 @@ async function init() {
     const password = String(req.body.password || '');
     if (!phone || !password) return res.status(400).json({ error: 'Telefon numarası veya şifre hatalı.' });
     try {
-      const result = await pool.query('SELECT id, full_name, phone, password_hash FROM users WHERE phone=$1', [phone]);
+      const result = await pool.query('SELECT id, full_name, phone, password_hash, wallet_balance FROM users WHERE phone=$1', [phone]);
       const user = result.rows[0];
       if (!user || !(await bcrypt.compare(password, user.password_hash))) return res.status(401).json({ error: 'Telefon numarası veya şifre hatalı.' });
-      res.json({ token: makeToken(user), user: { id: user.id, fullName: user.full_name, phone: user.phone } });
+      res.json({ token: makeToken(user), user: { id: user.id, fullName: user.full_name, phone: user.phone, balance: Number(user.wallet_balance) } });
     } catch (err) {
       console.error('login error', err.message);
       res.status(500).json({ error: 'Giriş şu anda tamamlanamadı. Lütfen tekrar deneyin.' });
@@ -102,10 +112,10 @@ async function init() {
   });
   app.get('/api/auth/me', requireAuth, async (req, res) => {
     try {
-      const result = await pool.query('SELECT id, full_name, phone FROM users WHERE id=$1', [req.auth.sub]);
+      const result = await pool.query('SELECT id, full_name, phone, wallet_balance FROM users WHERE id=$1', [req.auth.sub]);
       if (!result.rows[0]) return res.status(401).json({ error: 'Kullanıcı bulunamadı.' });
       const user = result.rows[0];
-      res.json({ user: { id: user.id, fullName: user.full_name, phone: user.phone } });
+      res.json({ user: { id: user.id, fullName: user.full_name, phone: user.phone, balance: Number(user.wallet_balance) } });
     } catch { res.status(500).json({ error: 'Kullanıcı bilgileri alınamadı.' }); }
   });
   app.listen(PORT, '0.0.0.0', () => console.log('Çalışmak auth API listening on ' + PORT));
