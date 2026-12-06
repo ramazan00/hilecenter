@@ -44,7 +44,7 @@ input::placeholder{color:#aaa}.toggle{border:0;background:none;color:#777;font-s
 <div class="notice" id="registerNotice" role="status"></div>
 <form id="registerForm">
 <div class="field"><label for="fullName">Ad Soyad</label><div class="inputwrap"><input id="fullName" autocomplete="name" placeholder="Adınızı ve soyadınızı girin" required></div></div>
-<div class="field"><label for="registerPhone">Telefon Numarası</label><div class="inputwrap"><span class="phone-prefix">0</span><input id="registerPhone" type="tel" autocomplete="tel" placeholder="+90 5XX XXX XX XX" required></div></div>
+<div class="field"><label for="registerPhone">Telefon Numarası</label><div class="inputwrap"><span class="phone-prefix">0</span><input id="registerPhone" type="tel" autocomplete="tel-national" inputmode="numeric" maxlength="10" pattern="5[0-9]{9}" placeholder="5XX XXX XX XX" required></div></div>
 <div class="field"><label for="registerPassword">Şifre</label><div class="inputwrap"><input id="registerPassword" type="password" autocomplete="new-password" minlength="8" placeholder="En az 8 karakter" required><button class="toggle" type="button" data-toggle="registerPassword">Göster</button></div></div>
 <div class="field"><label for="confirmPassword">Şifre Tekrar</label><div class="inputwrap"><input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Şifrenizi tekrar girin" required></div></div>
 <button class="primary" type="submit">Hesap Oluştur</button></form>
