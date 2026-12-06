@@ -1,0 +1,26 @@
+databases:
+  - name: calismak-users-db
+    databaseName: calismak_users_db
+    user: calismak_users_db_user
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: 18
+
+services:
+  - type: web
+    name: calismak-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install
+    startCommand: npm start
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: calismak-users-db
+          property: connectionString
+      - key: NODE_ENV
+        value: production
+      - key: FRONTEND_ORIGIN
+        value: https://calismak-com.onrender.com
